@@ -1,0 +1,8 @@
+{
+  "name": "Remix NDCAC — Notre Dame College Adventure Club",
+  "description": "Official animated, mobile-first website for Notre Dame College Adventure Club (NDCAC), building leaders on the trail since 1966.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

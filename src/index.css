@@ -1,0 +1,506 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Sora", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  --color-pine-950: #06120d;
+  --color-pine-900: #0b1f17;
+  --color-pine-850: #0f291f;
+  --color-pine-800: #133427;
+  --color-pine-700: #1c4736;
+  --color-pine-600: #295e49;
+  --color-trail-400: #fb923c;
+  --color-trail-500: #f97316;
+  --color-trail-600: #ea580c;
+  --color-mist-50: #f2f7f4;
+  --color-mist-200: #c8dad0;
+  --color-mist-400: #8ca89a;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    overflow-x: clip;
+    font-family: var(--font-sans);
+    background-color: #081711;
+    color: #f2f7f4;
+  }
+
+  body {
+    overflow-x: clip;
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+    background-color: #081711;
+    color: #f2f7f4;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+/* Subtle topographic grid backdrop used across select bands */
+.topo-surface {
+  background-image:
+    radial-gradient(ellipse 70% 50% at 15% 10%, rgba(249, 115, 22, 0.08), transparent 60%),
+    radial-gradient(ellipse 65% 55% at 85% 90%, rgba(34, 197, 94, 0.07), transparent 60%);
+}
+
+/* Interactive pointer- & touch-following social buttons */
+.btn-facebook-glow {
+  --px: 50%;
+  --py: 50%;
+  --glow-opacity: 0;
+  position: relative;
+  background-color: #1877f2;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-facebook-glow::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: radial-gradient(
+    circle 140px at var(--px) var(--py),
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(130, 192, 255, 0.25) 35%,
+    rgba(24, 119, 242, 0) 70%
+  );
+  opacity: var(--glow-opacity);
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.btn-facebook-glow::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle 120px at var(--px) var(--py),
+    rgba(255, 255, 255, 0.16) 0%,
+    transparent 65%
+  );
+  opacity: 0.75;
+  transition: opacity 260ms ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.btn-instagram-glow {
+  --px: 50%;
+  --py: 50%;
+  --gx: 50%;
+  --gy: 50%;
+  --glow-opacity: 0;
+  position: relative;
+  background-image: linear-gradient(
+    135deg,
+    #feda77 0%,
+    #f58529 24%,
+    #dd2a7b 52%,
+    #8134af 78%,
+    #515bd4 100%
+  );
+  background-size: 200% 200%;
+  background-position: var(--gx) var(--gy);
+  transition: background-position 260ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 220ms ease;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-instagram-glow::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: radial-gradient(
+    circle 150px at var(--px) var(--py),
+    rgba(254, 218, 119, 0.55) 0%,
+    rgba(245, 133, 41, 0.3) 28%,
+    rgba(221, 42, 123, 0.18) 52%,
+    transparent 74%
+  );
+  opacity: var(--glow-opacity);
+  transition: opacity 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Balanced headline wrapping */
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Neon glowing Admin Panel button */
+.btn-admin-neon {
+  position: relative;
+  background: linear-gradient(135deg, rgba(11, 31, 23, 0.94), rgba(19, 52, 39, 0.92));
+  color: #fb923c;
+  border: 1.5px solid #f97316;
+  box-shadow:
+    0 0 10px rgba(249, 115, 22, 0.45),
+    0 0 22px rgba(249, 115, 22, 0.22),
+    inset 0 0 10px rgba(249, 115, 22, 0.16);
+  text-shadow: 0 0 10px rgba(251, 146, 60, 0.55);
+  transition:
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    color 220ms ease,
+    border-color 220ms ease;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-admin-neon::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(254, 215, 170, 0.28) 48%,
+    rgba(251, 146, 60, 0.18) 56%,
+    transparent 76%
+  );
+  transform: translateX(-120%);
+  transition: transform 560ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.btn-admin-neon:hover::before,
+.btn-admin-neon:active::before {
+  transform: translateX(120%);
+}
+
+.btn-admin-neon:hover {
+  border-color: #fdba74;
+  color: #fff7ed;
+  background: linear-gradient(135deg, rgba(234, 88, 12, 0.92), rgba(249, 115, 22, 0.92));
+  box-shadow:
+    0 0 14px rgba(249, 115, 22, 0.78),
+    0 0 32px rgba(249, 115, 22, 0.48),
+    0 0 48px rgba(251, 146, 60, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.btn-admin-neon-active {
+  background: linear-gradient(135deg, #f97316, #ea580c);
+  color: #06120d;
+  border: 1.5px solid #fdba74;
+  text-shadow: none;
+  box-shadow:
+    0 0 16px rgba(249, 115, 22, 0.75),
+    0 0 34px rgba(251, 146, 60, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+/* Tactile glossy trail primary button */
+.btn-trail-primary {
+  position: relative;
+  background: linear-gradient(135deg, #fb923c 0%, #f97316 55%, #ea580c 100%);
+  color: #06120d;
+  border: 1px solid rgba(254, 215, 170, 0.5);
+  box-shadow:
+    0 10px 26px -6px rgba(249, 115, 22, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  overflow: hidden;
+  transition: box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1), filter 200ms ease;
+}
+
+.btn-trail-primary::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.38) 50%,
+    transparent 74%
+  );
+  transform: translateX(-130%);
+  transition: transform 600ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.btn-trail-primary:hover::before,
+.btn-trail-primary:active::before {
+  transform: translateX(130%);
+}
+
+.btn-trail-primary:hover {
+  box-shadow:
+    0 14px 34px -4px rgba(249, 115, 22, 0.72),
+    0 0 24px rgba(251, 146, 60, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  filter: brightness(1.04);
+}
+
+/* Tactile glass secondary button */
+.btn-trail-secondary {
+  position: relative;
+  background: linear-gradient(180deg, rgba(19, 52, 39, 0.72), rgba(11, 31, 23, 0.8));
+  color: #f2f7f4;
+  border: 1px solid rgba(200, 218, 208, 0.32);
+  box-shadow:
+    0 8px 24px -10px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px);
+  transition:
+    border-color 220ms ease,
+    background 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.btn-trail-secondary:hover {
+  border-color: rgba(251, 146, 60, 0.75);
+  background: linear-gradient(180deg, rgba(28, 71, 54, 0.88), rgba(15, 41, 31, 0.92));
+  box-shadow:
+    0 10px 26px -8px rgba(0, 0, 0, 0.6),
+    0 0 18px rgba(249, 115, 22, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Elevated dark-glass navigation rail & tactile menu buttons */
+.btn-nav-rail {
+  background: linear-gradient(180deg, rgba(11, 31, 23, 0.72), rgba(6, 18, 13, 0.76));
+  border: 1px solid rgba(41, 94, 73, 0.55);
+  box-shadow:
+    0 10px 28px -12px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(14px);
+}
+
+.btn-nav-item {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 220ms ease;
+}
+
+.btn-nav-item::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.16) 50%,
+    transparent 80%
+  );
+  transform: translateX(-125%);
+  transition: transform 520ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.btn-nav-item:hover::after {
+  transform: translateX(125%);
+}
+
+.btn-nav-item:hover {
+  background: rgba(28, 71, 54, 0.58);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.btn-nav-active-surface {
+  background: linear-gradient(135deg, #fb923c 0%, #f97316 55%, #ea580c 100%);
+  border: 1px solid rgba(254, 215, 170, 0.58);
+  box-shadow:
+    0 4px 16px -2px rgba(249, 115, 22, 0.62),
+    0 0 14px rgba(251, 146, 60, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.btn-nav-mobile {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(28, 71, 54, 0.85);
+  background: linear-gradient(180deg, rgba(15, 41, 31, 0.72), rgba(8, 23, 17, 0.82));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: border-color 200ms ease, background 200ms ease, box-shadow 220ms ease;
+}
+
+.btn-nav-mobile:hover {
+  border-color: rgba(251, 146, 60, 0.55);
+  background: linear-gradient(180deg, rgba(28, 71, 54, 0.8), rgba(15, 41, 31, 0.88));
+}
+
+.btn-nav-mobile-active {
+  border: 1px solid rgba(253, 186, 116, 0.55);
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.24), rgba(234, 88, 12, 0.14));
+  box-shadow:
+    0 6px 20px -8px rgba(249, 115, 22, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #081711;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1c4736;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #295e49;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .btn-facebook-glow::before,
+  .btn-instagram-glow,
+  .btn-instagram-glow::before,
+  .btn-nav-item,
+  .btn-nav-item::after {
+    transition: none;
+  }
+}
+
+/* Official Google Sign-In button (light outline) */
+.gsi-material-button {
+  -moz-user-select: none;
+  -webkit-user-select: none;
+  -ms-user-select: none;
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: #ffffff;
+  border: 1px solid #747775;
+  border-radius: 9999px;
+  box-sizing: border-box;
+  color: #1f1f1f;
+  cursor: pointer;
+  font-family: "Roboto", ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  height: 40px;
+  letter-spacing: 0.25px;
+  outline: none;
+  overflow: hidden;
+  padding: 0 16px;
+  position: relative;
+  text-align: center;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+  vertical-align: middle;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gsi-material-button .gsi-material-button-content-wrapper {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  height: 100%;
+  justify-content: center;
+  position: relative;
+  width: 100%;
+  gap: 10px;
+}
+
+.gsi-material-button .gsi-material-button-icon {
+  height: 18px;
+  width: 18px;
+  min-width: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gsi-material-button .gsi-material-button-contents {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gsi-material-button .gsi-material-button-state {
+  transition: opacity 0.2s;
+  bottom: 0;
+  left: 0;
+  opacity: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+  background-color: #303030;
+  pointer-events: none;
+}
+
+.gsi-material-button:hover {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.gsi-material-button:hover .gsi-material-button-state {
+  opacity: 0.08;
+}
+
+.gsi-material-button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* Print-only isolation for NAF 2027 Ticket */
+@media print {
+  @page {
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #naf-printable-ticket,
+  #naf-printable-ticket * {
+    visibility: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  #naf-printable-ticket {
+    position: fixed !important;
+    left: 50% !important;
+    top: 24px !important;
+    transform: translateX(-50%) !important;
+    width: 100% !important;
+    max-width: 780px !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    z-index: 99999 !important;
+  }
+
+  .naf-no-print,
+  header,
+  footer {
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
+
