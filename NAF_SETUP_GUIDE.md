@@ -31,10 +31,12 @@ Open your project **Secrets** (environment variables) and add:
    - Save and approve permissions.
 7. Reload the Google Sheet. You will see a new **`NAF 2027`** menu with **`Send pending`** and **`Resend selected`**.
 
-> **How it works:** Each segment gets its own tab automatically with columns: Reg ID, Name, Email, Phone, Institute, Class, File link, Status (dropdown: Pending, Verified, Rejected), Mail status, Ticket Link, Updated At. When you change Status to **Verified**, the website updates immediately, creates ONE unified QR ticket per participant, and emails them the ticket link (never twice). If Gmail hits its daily limit, it marks **Mail pending** so you can send the rest later via **`NAF 2027 → Send pending`**.
+> **How it works:** Each segment gets its own tab automatically with columns: Reg ID, Name, Email, Phone, Institute, Class, Amount, Payment Method, Sender Number, Transaction ID, File link, Status (dropdown: Pending, Verified, Rejected), Rejection Reason, Mail status, Ticket Link, Updated At. When you change Status to **Verified** (in either the Sheet or Admin Panel), both stay in sync, ONE unified QR ticket is created per participant, and they receive a congratulations email with the server-generated QR code embedded inline (never emailed twice). If Gmail hits its daily limit, it marks **Mail pending** so you can send the rest later via **`NAF 2027 → Send pending`**.
 
-## 3. Check Google Sign-In Authorized Domains
-In **Firebase Console → Authentication → Settings → Authorized domains**, make sure your app's domain is listed so participants can sign in with Google before registering.
+## 3. Set Up Supabase (Database & Google Sign-In)
+1. Open your **Supabase Dashboard → SQL Editor → New Query**, paste the full contents of **`supabase/schema.sql`**, and click **Run**.
+2. Go to **Project Settings → API Keys**, copy your **Secret key** (`sb_secret_...`), and add it to **AI Studio → Secrets** (or `.env` in VS Code) as `SUPABASE_SERVICE_ROLE_KEY`. *(Never commit or share this key.)*
+3. Go to **Authentication → Providers → Facebook**, enable Facebook Login (add App ID & App Secret from Meta Developers and use callback URL `https://tauotvuiayrabwnyrxig.supabase.co/auth/v1/callback`), then under **Authentication → URL Configuration → Redirect URLs** add your app URLs (`ais-dev-...`, `ais-pre-...`, `http://localhost:3000`).
 
 ## 4. Test Data Included
 Demo registrations are automatically loaded so you can test right away:
@@ -47,8 +49,8 @@ Demo registrations are automatically loaded so you can test right away:
 You can restore missing demo rows anytime using **Restore Test Data** inside the Admin Panel.
 
 ## 5. Gate Scanner Quick Start
-1. Open **Admin Panel → NAF 2027 → Scanner Codes** and generate 2 random single-use codes.
-2. On the gate volunteer's phone, open **`/#/naf-scanner`** and enter both codes.
+1. Open **Admin Panel → Scanner Access** (or **NAF 2027 → Scanner Access**), enter the volunteer's name, and generate 2 random single-use codes.
+2. On the gate volunteer's phone, open **`/scanner`** and enter both codes. The device stays signed in until the codes expire or you click **Revoke**.
 3. Scan a participant's QR code or search by Ticket ID (e.g. `NAF27-TANVIR`):
    - **Green**: Valid — shows Name, Institute, and all verified segments. Tap **Confirm Entry** → **Done**.
    - **Red ("Already Entered")**: Shows exact previous entry time.
@@ -56,5 +58,5 @@ You can restore missing demo rows anytime using **Restore Test Data** inside the
    - **Offline**: Shows red warning and blocks confirmation (never shows "Done" offline).
 4. Revoke any scanner device immediately from the Admin Panel if needed.
 
-## 6. Database Note
-Private NAF Firestore collections are locked (`allow read, write: if false;` in `firestore.rules`) so no browser client can ever read participant records directly. All private reads/writes currently go securely through the Node.js server store (`data/naf-store.json`) and verify participants with Google Sign-In tokens. Once you confirm your Firebase project (`naf-2027`) is user-owned with IAM/billing enabled, server-side Firestore storage can be connected directly.
+## 6. Database & Security Note
+All private NAF tables (`naf_settings`, `naf_registrations`, `naf_tickets`, `naf_scanner_passes`, `naf_audit_logs`, `naf_files`) have **Row Level Security (RLS) enabled with zero browser access policies** — only the server (using `SUPABASE_SERVICE_ROLE_KEY`) can read or write them. A partial unique index strictly blocks duplicate Transaction IDs across active registrations. Public club tables (`site_content`, `pages`, `gallery`, `activities`) allow public reads and admin-only writes. When `SUPABASE_SERVICE_ROLE_KEY` is not yet configured, the server safely stores data in `data/naf-store.json` so the app stays online without interruption.

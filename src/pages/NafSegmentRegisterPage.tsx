@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import type { User } from 'firebase/auth';
 import {
   AlertCircle,
   ArrowLeft,
@@ -30,12 +29,13 @@ import {
   type PaymentMethod,
 } from '../lib/payment';
 import { formatBdt } from '../lib/nafSegments';
-import { signInParticipantWithGoogle, signOutFirebase } from '../lib/firebase';
+import { signOutSupabase, type AuthUser } from '../lib/supabase';
+import { EmailPasswordAuthCard } from '../components/EmailPasswordAuthCard';
 import { TRAIL_EASE } from '../lib/motion';
 
 interface NafSegmentRegisterPageProps {
   slug: string;
-  firebaseUser: User | null;
+  authUser: AuthUser | null;
   onNavigate: (route: string) => void;
 }
 
@@ -54,16 +54,13 @@ interface SegmentPageData {
 
 export function NafSegmentRegisterPage({
   slug,
-  firebaseUser,
+  authUser,
   onNavigate,
 }: NafSegmentRegisterPageProps) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [data, setData] = useState<SegmentPageData | null>(null);
   const [existingReg, setExistingReg] = useState<NafRegistration | null>(null);
-
-  const [authBusy, setAuthBusy] = useState(false);
-  const [authError, setAuthError] = useState('');
 
   // Form fields
   const [name, setName] = useState('');
@@ -113,21 +110,21 @@ export function NafSegmentRegisterPage({
     };
   }, [slug]);
 
-  // Prefill name from Google account when signed in
+  // Prefill name from Facebook account when signed in
   useEffect(() => {
-    if (firebaseUser?.displayName && !name) {
-      setName(firebaseUser.displayName);
+    if (authUser?.displayName && !name) {
+      setName(authUser.displayName);
     }
-  }, [firebaseUser, name]);
+  }, [authUser, name]);
 
   // Check if user is already registered for THIS segment
   useEffect(() => {
     let active = true;
-    if (!firebaseUser || !data?.segment) {
+    if (!authUser || !data?.segment) {
       setExistingReg(null);
       return;
     }
-    firebaseUser
+    authUser
       .getIdToken()
       .then((token) =>
         fetch('/api/naf/my-registrations', {
@@ -150,7 +147,7 @@ export function NafSegmentRegisterPage({
     return () => {
       active = false;
     };
-  }, [firebaseUser, data?.segment]);
+  }, [authUser, data?.segment]);
 
   const handleCopyNumber = (key: string, value: string) => {
     if (!value) return;
@@ -161,21 +158,9 @@ export function NafSegmentRegisterPage({
     }, 1800);
   };
 
-  const handleGoogleSignIn = async () => {
-    setAuthBusy(true);
-    setAuthError('');
-    try {
-      await signInParticipantWithGoogle();
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google sign-in was cancelled.');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firebaseUser || !data) return;
+    if (!authUser || !data) return;
     setFormError('');
 
     const isPaid = data.segment.fee > 0;
@@ -195,7 +180,7 @@ export function NafSegmentRegisterPage({
 
     setSubmitting(true);
     try {
-      const token = await firebaseUser.getIdToken();
+      const token = await authUser.getIdToken();
       const res = await fetch('/api/naf/register', {
         method: 'POST',
         headers: {
@@ -412,7 +397,7 @@ export function NafSegmentRegisterPage({
                     Please check back soon for updates from Notre Dame College Adventure Club.
                   </p>
                 </div>
-              ) : !firebaseUser ? (
+              ) : !authUser ? (
                 <div className="space-y-5 py-6 text-center">
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-[#F5C563]/45 bg-[#F5C563]/15 text-[#F5C563]">
                     <ShieldCheck className="h-7 w-7" />
@@ -422,37 +407,11 @@ export function NafSegmentRegisterPage({
                       Sign in to Register
                     </h2>
                     <p className="mx-auto mt-2 max-w-md text-sm text-[#F5DCE4]">
-                      Sign in with your Google account first so your registrations, payment status, and unified QR ticket stay private and linked to you.
+                      Sign in with your email &amp; password (or create an account) so your registrations, payment status, and unified QR ticket stay private and linked to you.
                     </p>
                   </div>
 
-                  {authError && (
-                    <div className="mx-auto max-w-md rounded-xl border border-red-400/50 bg-red-950/60 p-3 text-xs text-red-100">
-                      {authError}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={authBusy}
-                    onClick={() => void handleGoogleSignIn()}
-                    className="gsi-material-button mx-auto"
-                  >
-                    <div className="gsi-material-button-state" />
-                    <div className="gsi-material-button-content-wrapper">
-                      <div className="gsi-material-button-icon">
-                        <svg viewBox="0 0 48 48" className="block h-5 w-5">
-                          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-                          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-                          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-                        </svg>
-                      </div>
-                      <span className="gsi-material-button-contents">
-                        {authBusy ? 'Signing in...' : 'Sign in with Google'}
-                      </span>
-                    </div>
-                  </button>
+                  <EmailPasswordAuthCard variant="naf" />
                 </div>
               ) : existingReg ? (
                 <div className="space-y-4 py-6 text-center">
@@ -528,15 +487,15 @@ export function NafSegmentRegisterPage({
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F5C563]/30 bg-black/30 px-4 py-3 text-xs">
                     <div className="min-w-0">
                       <p className="text-[10px] font-bold tracking-wider uppercase text-[#F5C563]">
-                        Signed in with Google
+                        Signed in
                       </p>
                       <p className="truncate font-semibold text-white">
-                        {firebaseUser.displayName || 'Participant'} · {firebaseUser.email}
+                        {authUser.displayName || 'Participant'} · {authUser.email}
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={() => void signOutFirebase()}
+                      onClick={() => void signOutSupabase()}
                       className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#F5C563]/35 px-2.5 text-[11px] font-semibold text-[#F5DCE4] hover:text-white"
                     >
                       <LogOut className="h-3.5 w-3.5" />
@@ -565,11 +524,11 @@ export function NafSegmentRegisterPage({
                     </label>
 
                     <label className="block space-y-1.5">
-                      <span className="text-xs font-semibold text-[#F5C563]">Verified Google Email</span>
+                      <span className="text-xs font-semibold text-[#F5C563]">Verified Account Email</span>
                       <input
                         type="email"
                         readOnly
-                        value={firebaseUser.email || ''}
+                        value={authUser.email || ''}
                         className="min-h-[48px] w-full cursor-not-allowed rounded-xl border border-[#F5C563]/20 bg-black/20 px-4 text-sm text-[#E8C5D0]"
                       />
                     </label>

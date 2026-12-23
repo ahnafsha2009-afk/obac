@@ -12,7 +12,13 @@ import {
   type NafSegmentCategory,
   type NafSegmentItem,
 } from '../src/lib/nafSegments.ts';
-import { verifyFirebaseIdToken, type VerifiedFirebaseUser } from './firebaseToken.ts';
+import {
+  deleteRegistrationFromSupabase,
+  isSupabaseServerConfigured,
+  syncNafStoreToSupabase,
+  verifySupabaseAccessToken,
+  type VerifiedAuthUser,
+} from './supabaseServer.ts';
 import {
   DEFAULT_PAYMENT_NOTE,
   computeVerifiedTotalsBySegment,
@@ -711,6 +717,9 @@ function writeNafStore(store: NafStore) {
   const tmp = `${NAF_STORE_PATH}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(store, null, 2), 'utf8');
   fs.renameSync(tmp, NAF_STORE_PATH);
+  if (isSupabaseServerConfigured()) {
+    syncNafStoreToSupabase(store);
+  }
 }
 
 function pushAudit(
@@ -975,24 +984,24 @@ export function createNafRouter(deps: {
   const { requireAdminSession, verifySecondPassword, sanitizeText, sanitizeId } = deps;
   const router = express.Router();
 
-  // Middleware verifying Firebase Auth Google Sign-In ID tokens (NO IAM needed!)
+  // Middleware verifying Supabase Auth access tokens (Email/Password or Facebook)
   async function requireParticipantAuth(req: Request, res: Response, next: NextFunction) {
     const authHeader = String(req.headers.authorization || '');
     if (!authHeader.startsWith('Bearer ')) {
-      res.status(401).json({ error: 'Please sign in with Google first.' });
+      res.status(401).json({ error: 'Please sign in first.' });
       return;
     }
-    const idToken = authHeader.slice(7).trim();
+    const accessToken = authHeader.slice(7).trim();
     try {
-      const user = await verifyFirebaseIdToken(idToken);
+      const user = await verifySupabaseAccessToken(accessToken);
       if (!user) {
-        res.status(401).json({ error: 'Invalid or expired Google sign-in. Please sign in again.' });
+        res.status(401).json({ error: 'Invalid or expired sign-in. Please verify your email and sign in again.' });
         return;
       }
-      (req as Request & { participantUser?: VerifiedFirebaseUser }).participantUser = user;
+      (req as Request & { participantUser?: VerifiedAuthUser }).participantUser = user;
       next();
     } catch {
-      res.status(401).json({ error: 'Could not verify Google sign-in. Please try again.' });
+      res.status(401).json({ error: 'Could not verify your sign-in. Please try again.' });
     }
   }
 
@@ -1094,7 +1103,7 @@ export function createNafRouter(deps: {
 
   // --- PARTICIPANT AUTHENTICATED ROUTES (CHECK GOOGLE SIGN-IN ID TOKEN) ---
   router.get('/my-registrations', requireParticipantAuth, (req, res) => {
-    const user = (req as Request & { participantUser: VerifiedFirebaseUser }).participantUser;
+    const user = (req as Request & { participantUser: VerifiedAuthUser }).participantUser;
     const emailNorm = user.email.toLowerCase();
     const store = readNafStore();
 
@@ -1135,7 +1144,7 @@ export function createNafRouter(deps: {
     requireParticipantAuth,
     express.json({ limit: '30mb' }),
     async (req, res) => {
-      const user = (req as Request & { participantUser: VerifiedFirebaseUser }).participantUser;
+      const user = (req as Request & { participantUser: VerifiedAuthUser }).participantUser;
       const b = req.body || {};
       const segmentSlug = sanitizeText(b.segmentSlug, 80);
       const rawName = sanitizeText(b.fileName, 140);
@@ -1245,12 +1254,12 @@ export function createNafRouter(deps: {
       return;
     }
 
-    // Check either admin session or Firebase owner token
+    // Check either admin session or Supabase owner token
     const authHeader = String(req.headers.authorization || '');
     let allowed = false;
     if (authHeader.startsWith('Bearer ')) {
       const token = authHeader.slice(7).trim();
-      const user = await verifyFirebaseIdToken(token).catch(() => null);
+      const user = await verifySupabaseAccessToken(token).catch(() => null);
       if (user && (user.uid === meta.ownerUid || user.email.toLowerCase() === meta.ownerEmailNorm)) {
         allowed = true;
       }
@@ -1290,7 +1299,7 @@ export function createNafRouter(deps: {
 
   // Participant segment registration (requires Google Sign-In; one person may join MANY segments, each ONLY ONCE)
   router.post('/register', requireParticipantAuth, async (req, res) => {
-    const user = (req as Request & { participantUser: VerifiedFirebaseUser }).participantUser;
+    const user = (req as Request & { participantUser: VerifiedAuthUser }).participantUser;
     const b = req.body || {};
 
     const result = await withStoreLock(async () => {
@@ -1508,7 +1517,7 @@ export function createNafRouter(deps: {
 
   // Allow rejected participants to resubmit payment details (method, sender number, Transaction ID)
   router.post('/my-registrations/:regId/resubmit-payment', requireParticipantAuth, async (req, res) => {
-    const user = (req as Request & { participantUser: VerifiedFirebaseUser }).participantUser;
+    const user = (req as Request & { participantUser: VerifiedAuthUser }).participantUser;
     const emailNorm = user.email.toLowerCase();
     const targetRegId = sanitizeText(req.params.regId, 40).toUpperCase();
     const b = req.body || {};
@@ -1613,7 +1622,7 @@ export function createNafRouter(deps: {
 
   // Submit or replace entry file / Google Drive link ONLY AFTER registration is approved (verified)
   router.post('/my-registrations/:regId/submit-file', requireParticipantAuth, async (req, res) => {
-    const user = (req as Request & { participantUser: VerifiedFirebaseUser }).participantUser;
+    const user = (req as Request & { participantUser: VerifiedAuthUser }).participantUser;
     const emailNorm = user.email.toLowerCase();
     const targetRegId = sanitizeText(req.params.regId, 40).toUpperCase();
     const b = req.body || {};
@@ -1984,6 +1993,7 @@ export function createNafRouter(deps: {
       integrations: {
         appsScriptConfigured: Boolean(appsCfg.url && appsCfg.secret),
         webhookSecretConfigured: Boolean(appsCfg.secret),
+        supabaseConfigured: isSupabaseServerConfigured(),
       },
     });
   });
@@ -2421,6 +2431,9 @@ export function createNafRouter(deps: {
       store.registrations = store.registrations.filter((r) => r.id !== id);
       pushAudit(store, 'REGISTRATION_DELETED', 'Admin', `Deleted ${found.name} (${found.segment})`, found.regId);
       writeNafStore(store);
+      if (isSupabaseServerConfigured()) {
+        void deleteRegistrationFromSupabase(id);
+      }
       return { status: 200, body: { ok: true } };
     });
     res.status(outcome.status).json(outcome.body);

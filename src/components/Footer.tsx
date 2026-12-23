@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { motion } from 'framer-motion';
-import { isSafeExternalUrl } from '../lib/firebase';
+import { isSafeExternalUrl } from '../lib/urlSafety';
 
 interface FooterProps {
   facebookUrl?: string;

@@ -14,7 +14,7 @@ import type { ActivityItem, GalleryItem, SiteContent } from '../types/ndcac';
 import { SafeImage } from '../components/SafeImage';
 import { SlideVisual } from '../components/SlideVisual';
 import { TopographicBg } from '../components/TopographicBg';
-import { isSafeMediaUrl } from '../lib/firebase';
+import { isSafeMediaUrl } from '../lib/urlSafety';
 import { normalizeSlide } from '../lib/slideStyle';
 import { REVEAL_UP, STAGGER_CONTAINER, STAGGER_ITEM, TRAIL_EASE, VIEWPORT_CONFIG } from '../lib/motion';
 

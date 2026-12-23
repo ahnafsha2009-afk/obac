@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { UserRound } from 'lucide-react';
 import type { PortraitAdjustments } from '../types/ndcac';
-import { isSafeMediaUrl } from '../lib/firebase';
+import { isSafeMediaUrl } from '../lib/urlSafety';
 import {
   getPortraitAspectClass,
   getPortraitMediaStyle,

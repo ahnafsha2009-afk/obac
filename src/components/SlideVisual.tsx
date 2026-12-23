@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Mountain } from 'lucide-react';
 import type { HeroSlide } from '../types/ndcac';
-import { isSafeMediaUrl } from '../lib/firebase';
+import { isSafeMediaUrl } from '../lib/urlSafety';
 import { getSlideMediaStyle, getSlideOverlayStyle } from '../lib/slideStyle';
 
 interface SlideVisualProps {

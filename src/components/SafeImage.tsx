@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Mountain } from 'lucide-react';
-import { isSafeMediaUrl } from '../lib/firebase';
+import { isSafeMediaUrl } from '../lib/urlSafety';
 
 interface SafeImageProps {
   src?: string;

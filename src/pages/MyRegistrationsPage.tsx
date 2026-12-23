@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import type { User } from 'firebase/auth';
 import {
   AlertCircle,
   ArrowLeft,
@@ -34,12 +33,13 @@ import {
   type PaymentMethod,
 } from '../lib/payment';
 import { formatBdt, isValidDriveLink, slugifySegment } from '../lib/nafSegments';
-import { signInParticipantWithGoogle, signOutFirebase } from '../lib/firebase';
+import { signOutSupabase, type AuthUser } from '../lib/supabase';
+import { EmailPasswordAuthCard } from '../components/EmailPasswordAuthCard';
 import { NafTicketCard } from '../components/NafTicketCard';
 import { TRAIL_EASE } from '../lib/motion';
 
 interface MyRegistrationsPageProps {
-  firebaseUser: User | null;
+  authUser: AuthUser | null;
   onNavigate: (route: string) => void;
 }
 
@@ -63,12 +63,12 @@ function readFileAsBase64(file: File): Promise<string> {
 function ResubmitPaymentPanel({
   reg,
   paymentConfig,
-  firebaseUser,
+  authUser,
   onSubmitted,
 }: {
   reg: NafRegistration;
   paymentConfig?: PaymentConfig;
-  firebaseUser: User;
+  authUser: AuthUser;
   onSubmitted: () => Promise<void>;
 }) {
   const [method, setMethod] = useState<PaymentMethod>(
@@ -110,7 +110,7 @@ function ResubmitPaymentPanel({
 
     setBusy(true);
     try {
-      const token = await firebaseUser.getIdToken();
+      const token = await authUser.getIdToken();
       const res = await fetch(
         `/api/naf/my-registrations/${encodeURIComponent(reg.regId)}/resubmit-payment`,
         {
@@ -258,11 +258,11 @@ function ResubmitPaymentPanel({
 
 function PostApprovalFilePanel({
   reg,
-  firebaseUser,
+  authUser,
   onSubmitted,
 }: {
   reg: NafRegistration;
-  firebaseUser: User;
+  authUser: AuthUser;
   onSubmitted: () => Promise<void>;
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -290,7 +290,7 @@ function PostApprovalFilePanel({
     setBusy(true);
     try {
       const base64Data = await readFileAsBase64(file);
-      const token = await firebaseUser.getIdToken();
+      const token = await authUser.getIdToken();
       const segSlug = reg.segmentSlug || slugifySegment(reg.segment);
 
       const upRes = await fetch('/api/naf/upload-entry', {
@@ -347,7 +347,7 @@ function PostApprovalFilePanel({
     }
     setBusy(true);
     try {
-      const token = await firebaseUser.getIdToken();
+      const token = await authUser.getIdToken();
       const res = await fetch(
         `/api/naf/my-registrations/${encodeURIComponent(reg.regId)}/submit-file`,
         {
@@ -472,23 +472,21 @@ function PostApprovalFilePanel({
   );
 }
 
-export function MyRegistrationsPage({ firebaseUser, onNavigate }: MyRegistrationsPageProps) {
+export function MyRegistrationsPage({ authUser, onNavigate }: MyRegistrationsPageProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [data, setData] = useState<NafMyRegistrationsResponse | null>(null);
-  const [authBusy, setAuthBusy] = useState(false);
-  const [authError, setAuthError] = useState('');
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   const loadMine = useCallback(async () => {
-    if (!firebaseUser) {
+    if (!authUser) {
       setData(null);
       return;
     }
     setLoading(true);
     setError('');
     try {
-      const token = await firebaseUser.getIdToken();
+      const token = await authUser.getIdToken();
       const res = await fetch('/api/naf/my-registrations', {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
@@ -501,23 +499,11 @@ export function MyRegistrationsPage({ firebaseUser, onNavigate }: MyRegistration
     } finally {
       setLoading(false);
     }
-  }, [firebaseUser]);
+  }, [authUser]);
 
   useEffect(() => {
     void loadMine();
   }, [loadMine]);
-
-  const handleSignIn = async () => {
-    setAuthBusy(true);
-    setAuthError('');
-    try {
-      await signInParticipantWithGoogle();
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Google sign-in cancelled.');
-    } finally {
-      setAuthBusy(false);
-    }
-  };
 
   const handleOpenFile = async (reg: NafRegistration) => {
     if (!reg.fileUrl) return;
@@ -525,10 +511,10 @@ export function MyRegistrationsPage({ firebaseUser, onNavigate }: MyRegistration
       window.open(reg.fileUrl, '_blank', 'noopener,noreferrer');
       return;
     }
-    if (!firebaseUser) return;
+    if (!authUser) return;
     setDownloadingId(reg.id);
     try {
-      const token = await firebaseUser.getIdToken();
+      const token = await authUser.getIdToken();
       const res = await fetch(reg.fileUrl, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -580,7 +566,7 @@ export function MyRegistrationsPage({ firebaseUser, onNavigate }: MyRegistration
             <span>Back to NAF 2027</span>
           </button>
 
-          {firebaseUser && (
+          {authUser && (
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -593,7 +579,7 @@ export function MyRegistrationsPage({ firebaseUser, onNavigate }: MyRegistration
               </button>
               <button
                 type="button"
-                onClick={() => void signOutFirebase()}
+                onClick={() => void signOutSupabase()}
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#F5C563]/35 bg-[#2E0020]/60 px-3 text-xs font-semibold text-[#F5DCE4] hover:text-white"
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -621,44 +607,21 @@ export function MyRegistrationsPage({ firebaseUser, onNavigate }: MyRegistration
           </p>
         </motion.div>
 
-        {!firebaseUser ? (
-          <div className="rounded-3xl border border-[#F5C563]/35 bg-[#230016]/85 p-8 text-center shadow-2xl backdrop-blur-md">
+        {!authUser ? (
+          <div className="rounded-3xl border border-[#F5C563]/35 bg-[#230016]/85 p-6 text-center shadow-2xl backdrop-blur-md sm:p-8">
             <ShieldCheck className="mx-auto h-12 w-12 text-[#F5C563]" />
             <h2 className="mt-3 font-display text-xl font-bold text-white">
-              Sign in with Google to View Your Entries
+              Sign in to View Your Entries
             </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-[#F5DCE4]">
-              Your registrations, payment details, and QR ticket are strictly private. Only you can view them after signing in.
+            <p className="mx-auto mb-6 mt-2 max-w-md text-sm text-[#F5DCE4]">
+              Your registrations, payment details, and QR ticket are strictly private. Sign in with email &amp; password (or Facebook) to view them.
             </p>
-            {authError && <p className="mt-3 text-xs text-red-300">{authError}</p>}
-            <div className="mt-6 flex justify-center">
-              <button
-                type="button"
-                disabled={authBusy}
-                onClick={() => void handleSignIn()}
-                className="gsi-material-button"
-              >
-                <div className="gsi-material-button-state" />
-                <div className="gsi-material-button-content-wrapper">
-                  <div className="gsi-material-button-icon">
-                    <svg viewBox="0 0 48 48" className="block h-5 w-5">
-                      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
-                      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
-                      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
-                      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
-                    </svg>
-                  </div>
-                  <span className="gsi-material-button-contents">
-                    {authBusy ? 'Signing in...' : 'Sign in with Google'}
-                  </span>
-                </div>
-              </button>
-            </div>
+            <EmailPasswordAuthCard variant="naf" />
           </div>
         ) : (
           <div className="space-y-6">
             <div className="rounded-2xl border border-[#F5C563]/30 bg-black/30 px-4 py-3 text-xs text-[#F5DCE4]">
-              Signed in as <strong className="text-white">{firebaseUser.displayName || 'Participant'}</strong> ({firebaseUser.email})
+              Signed in as <strong className="text-white">{authUser.displayName || 'Participant'}</strong> ({authUser.email})
             </div>
 
             {error && (
@@ -833,7 +796,7 @@ export function MyRegistrationsPage({ firebaseUser, onNavigate }: MyRegistration
                             <ResubmitPaymentPanel
                               reg={reg}
                               paymentConfig={data.config.payment}
-                              firebaseUser={firebaseUser}
+                              authUser={authUser}
                               onSubmitted={loadMine}
                             />
                           )}
@@ -842,7 +805,7 @@ export function MyRegistrationsPage({ firebaseUser, onNavigate }: MyRegistration
                           {reg.needsFileUpload && reg.status === 'verified' && (
                             <PostApprovalFilePanel
                               reg={reg}
-                              firebaseUser={firebaseUser}
+                              authUser={authUser}
                               onSubmitted={loadMine}
                             />
                           )}

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { User } from 'firebase/auth';
 import {
   ShieldCheck,
   Lock,
@@ -33,17 +32,18 @@ import type {
 } from '../types/ndcac';
 import {
   ADMIN_EMAIL,
-  deleteActivityFromFirestore,
-  deleteGalleryFromFirestore,
-  deletePageFromFirestore,
-  isFirebaseAdminUser,
-  pushActivityToFirestore,
-  pushGalleryToFirestore,
-  pushPageToFirestore,
-  pushSiteContentToFirestore,
-  signInAdminWithGoogle,
-  signOutFirebase,
-} from '../lib/firebase';
+  deleteActivityFromSupabase,
+  deleteGalleryFromSupabase,
+  deletePageFromSupabase,
+  isSupabaseAdminUser,
+  pushActivityToSupabase,
+  pushGalleryToSupabase,
+  pushPageToSupabase,
+  pushSiteContentToSupabase,
+  signOutSupabase,
+  type AuthUser,
+} from '../lib/supabase';
+import { EmailPasswordAuthCard } from './EmailPasswordAuthCard';
 import { FieldInput, FieldTextarea, ImageField, PasswordField } from './AdminInputs';
 import { AdminSlideEditor } from './AdminSlideEditor';
 import { AdminPortraitEditor } from './AdminPortraitEditor';
@@ -59,7 +59,7 @@ interface AdminPanelProps {
   onSessionToken: (token: string | null) => void;
   onRefreshData: () => Promise<void>;
   onBackHome: () => void;
-  firebaseUser: User | null;
+  authUser: AuthUser | null;
 }
 
 type AdminTab = 'content' | 'administration' | 'gallery' | 'activities' | 'pages' | 'naf' | 'payments' | 'scanner' | 'security';
@@ -70,7 +70,7 @@ export function AdminPanel({
   onSessionToken,
   onRefreshData,
   onBackHome,
-  firebaseUser,
+  authUser,
 }: AdminPanelProps) {
   // Two-step auth state
   const [step, setStep] = useState<1 | 2>(1);
@@ -257,8 +257,8 @@ export function AdminPanel({
         return;
       }
       if (!res.ok) throw new Error(json.error || 'Failed to save changes.');
-      if (isFirebaseAdminUser(firebaseUser)) {
-        await pushSiteContentToFirestore(json.siteContent);
+      if (isSupabaseAdminUser(authUser)) {
+        await pushSiteContentToSupabase(json.siteContent);
       }
       await onRefreshData();
       showToast('ok', 'Site content saved and published.');
@@ -286,8 +286,8 @@ export function AdminPanel({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Could not save gallery item.');
-      if (isFirebaseAdminUser(firebaseUser)) {
-        await pushGalleryToFirestore(json.item, !editingGalId);
+      if (isSupabaseAdminUser(authUser)) {
+        await pushGalleryToSupabase(json.item);
       }
       setEditingGalId(null);
       setGalDraft({
@@ -316,8 +316,8 @@ export function AdminPanel({
         headers: authHeaders(),
       });
       if (!res.ok) throw new Error('Failed to delete photo.');
-      if (isFirebaseAdminUser(firebaseUser)) {
-        await deleteGalleryFromFirestore(id);
+      if (isSupabaseAdminUser(authUser)) {
+        await deleteGalleryFromSupabase(id);
       }
       await onRefreshData();
       showToast('ok', 'Photo removed.');
@@ -345,8 +345,8 @@ export function AdminPanel({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Could not save activity.');
-      if (isFirebaseAdminUser(firebaseUser)) {
-        await pushActivityToFirestore(json.item, !editingActId);
+      if (isSupabaseAdminUser(authUser)) {
+        await pushActivityToSupabase(json.item);
       }
       setEditingActId(null);
       setActDraft({
@@ -376,8 +376,8 @@ export function AdminPanel({
         headers: authHeaders(),
       });
       if (!res.ok) throw new Error('Delete failed.');
-      if (isFirebaseAdminUser(firebaseUser)) {
-        await deleteActivityFromFirestore(id);
+      if (isSupabaseAdminUser(authUser)) {
+        await deleteActivityFromSupabase(id);
       }
       await onRefreshData();
       showToast('ok', 'Activity removed.');
@@ -405,8 +405,8 @@ export function AdminPanel({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Could not save page.');
-      if (isFirebaseAdminUser(firebaseUser)) {
-        await pushPageToFirestore(json.page, !editingPageId);
+      if (isSupabaseAdminUser(authUser)) {
+        await pushPageToSupabase(json.page);
       }
       setEditingPageId(null);
       setPageDraft({
@@ -435,8 +435,8 @@ export function AdminPanel({
         headers: authHeaders(),
       });
       if (!res.ok) throw new Error('Delete failed.');
-      if (isFirebaseAdminUser(firebaseUser)) {
-        await deletePageFromFirestore(id);
+      if (isSupabaseAdminUser(authUser)) {
+        await deletePageFromSupabase(id);
       }
       await onRefreshData();
       showToast('ok', 'Page deleted.');
@@ -475,18 +475,18 @@ export function AdminPanel({
     }
   };
 
-  const handleSyncAllToFirestore = async () => {
-    if (!isFirebaseAdminUser(firebaseUser)) {
-      showToast('err', `Sign in with Google (${ADMIN_EMAIL}) first to sync with Firebase.`);
+  const handleSyncAllToSupabase = async () => {
+    if (!isSupabaseAdminUser(authUser)) {
+      showToast('err', `Sign in as ${ADMIN_EMAIL} first to sync with Supabase.`);
       return;
     }
     setSaving(true);
     try {
-      await pushSiteContentToFirestore(data.siteContent);
-      for (const p of data.pages) await pushPageToFirestore(p, false);
-      for (const g of data.gallery) await pushGalleryToFirestore(g, false);
-      for (const a of data.activities) await pushActivityToFirestore(a, false);
-      showToast('ok', 'All club content synced to Firebase Firestore.');
+      await pushSiteContentToSupabase(data.siteContent);
+      for (const p of data.pages) await pushPageToSupabase(p);
+      for (const g of data.gallery) await pushGalleryToSupabase(g);
+      for (const a of data.activities) await pushActivityToSupabase(a);
+      showToast('ok', 'All club content synced to Supabase.');
     } catch (err) {
       showToast('err', err instanceof Error ? err.message : 'Cloud sync failed.');
     } finally {
@@ -646,7 +646,7 @@ export function AdminPanel({
     { id: 'security', label: 'Security & Cloud', icon: <KeyRound className="h-4 w-4" /> },
   ];
 
-  const isFbAdmin = isFirebaseAdminUser(firebaseUser);
+  const isCloudAdmin = isSupabaseAdminUser(authUser);
 
   return (
     <div className="min-h-screen bg-[#081711] pt-24 pb-24 sm:pt-28">
@@ -1178,56 +1178,47 @@ export function AdminPanel({
 
           {activeTab === 'security' && (
             <div className="space-y-10">
-              {/* Firebase Cloud Sync */}
+              {/* Supabase Cloud Sync */}
               <div className="rounded-2xl border border-[#1C4736] bg-[#081711] p-5 sm:p-6">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <h2 className="font-display text-lg font-bold text-[#F2F7F4]">Firebase Cloud Sync</h2>
+                    <h2 className="font-display text-lg font-bold text-[#F2F7F4]">Supabase Cloud Sync</h2>
                     <p className="mt-1 text-xs text-[#A5BEB1]">
-                      {isFbAdmin
-                        ? `Connected as ${firebaseUser?.email}. Edits sync live to Firestore for all visitors.`
-                        : `Sign in with Google (${ADMIN_EMAIL}) to enable live Firestore cloud sync across devices.`}
+                      {isCloudAdmin
+                        ? `Connected as ${authUser?.email}. Edits sync to Supabase PostgreSQL.`
+                        : `Sign in with ${ADMIN_EMAIL} (Email & Password or Facebook) to enable live Supabase cloud sync.`}
                     </p>
                   </div>
-                  <div className="flex flex-wrap gap-2.5">
-                    {isFbAdmin ? (
-                      <>
-                        <button
-                          type="button"
-                          disabled={saving}
-                          onClick={handleSyncAllToFirestore}
-                          className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#F97316] px-4 text-xs font-semibold text-[#06120D] hover:bg-[#FB923C]"
-                        >
-                          <CloudUpload className="h-4 w-4" />
-                          Sync All Now
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => signOutFirebase()}
-                          className="min-h-[42px] rounded-xl border border-[#295E49] px-4 text-xs font-medium text-[#C8DAD0]"
-                        >
-                          Disconnect
-                        </button>
-                      </>
-                    ) : (
+                  {isCloudAdmin && (
+                    <div className="flex flex-wrap gap-2.5">
                       <button
                         type="button"
-                        onClick={async () => {
-                          try {
-                            await signInAdminWithGoogle();
-                            showToast('ok', 'Google account connected for Firebase sync.');
-                          } catch (err) {
-                            showToast('err', err instanceof Error ? err.message : 'Google sign-in cancelled.');
-                          }
-                        }}
-                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#F97316]/60 bg-[#F97316]/12 px-4 text-xs font-semibold text-[#FB923C] hover:bg-[#F97316] hover:text-[#06120D]"
+                        disabled={saving}
+                        onClick={handleSyncAllToSupabase}
+                        className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#F97316] px-4 text-xs font-semibold text-[#06120D] hover:bg-[#FB923C]"
                       >
                         <CloudUpload className="h-4 w-4" />
-                        Connect Google Admin
+                        Sync All Now
                       </button>
-                    )}
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => signOutSupabase()}
+                        className="min-h-[42px] rounded-xl border border-[#295E49] px-4 text-xs font-medium text-[#C8DAD0]"
+                      >
+                        Disconnect
+                      </button>
+                    </div>
+                  )}
                 </div>
+                {!isCloudAdmin && (
+                  <div className="mt-5 border-t border-[#1C4736] pt-5">
+                    <EmailPasswordAuthCard
+                      variant="admin"
+                      defaultEmail={ADMIN_EMAIL}
+                      onSuccess={() => showToast('ok', 'Supabase account connected.')}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Change Passcodes */}

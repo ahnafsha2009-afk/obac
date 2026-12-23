@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { MotionConfig, AnimatePresence, motion } from 'framer-motion';
-import type { User } from 'firebase/auth';
 import type { NdcacSnapshot } from './types/ndcac';
 import { DEFAULT_OBAC_SNAPSHOT } from './lib/defaultData';
 import { PAGE_TRANSITION } from './lib/motion';
 import {
-  auth,
-  onAuthStateChanged,
-  subscribePublicContent,
-  testConnection,
-} from './lib/firebase';
+  onSupabaseAuthChange,
+  type AuthUser,
+} from './lib/supabase';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
@@ -40,7 +37,7 @@ export default function App() {
   const [data, setData] = useState<NdcacSnapshot>(DEFAULT_OBAC_SNAPSHOT);
   const [activeRoute, setActiveRoute] = useState<string>(() => routeFromLocation());
   const [adminSessionToken, setAdminSessionToken] = useState<string | null>(null);
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
 
   const loadFromServer = useCallback(async () => {
     try {
@@ -68,35 +65,10 @@ export default function App() {
 
   useEffect(() => {
     loadFromServer();
-    testConnection();
 
-    const unsubAuth = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
+    const unsubAuth = onSupabaseAuthChange((user) => {
+      setAuthUser(user);
     });
-
-    // Real-time Firestore updates for all visitors when data exists in Firestore
-    const unsubLive = subscribePublicContent(
-      {
-        siteContent: (siteContent) => {
-          setData((prev) => ({
-            ...prev,
-            siteContent: { ...prev.siteContent, ...siteContent },
-          }));
-        },
-        pages: (pages) => {
-          setData((prev) => ({ ...prev, pages }));
-        },
-        gallery: (gallery) => {
-          if (gallery.length > 0) setData((prev) => ({ ...prev, gallery }));
-        },
-        activities: (activities) => {
-          if (activities.length > 0) setData((prev) => ({ ...prev, activities }));
-        },
-      },
-      () => {
-        // Ignore silent empty-collection or offline listener errors gracefully
-      }
-    );
 
     const onLocationChange = () => setActiveRoute(routeFromLocation());
     window.addEventListener('hashchange', onLocationChange);
@@ -104,7 +76,6 @@ export default function App() {
 
     return () => {
       unsubAuth();
-      unsubLive();
       window.removeEventListener('hashchange', onLocationChange);
       window.removeEventListener('popstate', onLocationChange);
     };
@@ -139,7 +110,7 @@ export default function App() {
           onSessionToken={setAdminSessionToken}
           onRefreshData={loadFromServer}
           onBackHome={() => navigate('home')}
-          firebaseUser={firebaseUser}
+          authUser={authUser}
         />
       );
     }
@@ -207,7 +178,7 @@ export default function App() {
       return (
         <NafSegmentRegisterPage
           slug={segSlug}
-          firebaseUser={firebaseUser}
+          authUser={authUser}
           onNavigate={navigate}
         />
       );
@@ -216,7 +187,7 @@ export default function App() {
     if (activeRoute === 'my-registrations') {
       return (
         <MyRegistrationsPage
-          firebaseUser={firebaseUser}
+          authUser={authUser}
           onNavigate={navigate}
         />
       );

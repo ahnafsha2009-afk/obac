@@ -362,7 +362,7 @@ export function UpcomingNafPage({ onNavigate }: UpcomingNafPageProps) {
               <div className="mt-7 rounded-2xl border border-[#F5C563]/30 bg-[#2E0020]/60 p-4 text-xs leading-relaxed text-[#F5DCE4]">
                 <p className="font-bold text-[#F5C563]">Join multiple segments with one ticket</p>
                 <p className="mt-1">
-                  Tap any segment to open its dedicated registration page. Sign in with Google, register for as many segments as you like (once per segment), and receive one unified QR ticket once verified.
+                  Tap any segment to open its dedicated registration page. Sign in with your email (or Facebook), register for as many segments as you like (once per segment), and receive one unified QR ticket once verified.
                 </p>
               </div>
             </motion.div>
@@ -484,8 +484,8 @@ export function UpcomingNafPage({ onNavigate }: UpcomingNafPageProps) {
             {[
               {
                 icon: ShieldCheck,
-                title: '1. Sign in with Google',
-                body: 'Click any segment card above to open its page. Sign in once with Google to keep your submissions secure and private.',
+                title: '1. Sign in / Create Account',
+                body: 'Click any segment card above to open its page. Sign in with email & password (or Facebook) to keep your submissions secure and private.',
               },
               {
                 icon: Wallet,

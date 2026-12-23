@@ -4,6 +4,7 @@ import path from 'node:path';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import dotenv from 'dotenv';
 import { createNafRouter } from './server/nafRoutes.ts';
+import { isSupabaseServerConfigured, loadPublicContentFromSupabase } from './server/supabaseServer.ts';
 
 dotenv.config();
 
@@ -583,9 +584,24 @@ app.get('/uploads/:filename', (req, res) => {
 });
 
 // --- PUBLIC CONTENT READ ---
-app.get('/api/content', (_req, res) => {
+app.get('/api/content', async (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json(readStore());
+  const local = readStore();
+  if (!isSupabaseServerConfigured()) {
+    res.json(local);
+    return;
+  }
+  const remote = await loadPublicContentFromSupabase();
+  if (!remote) {
+    res.json(local);
+    return;
+  }
+  res.json({
+    siteContent: remote.siteContent ? { ...local.siteContent, ...remote.siteContent } : local.siteContent,
+    pages: remote.pages || local.pages,
+    gallery: remote.gallery || local.gallery,
+    activities: remote.activities || local.activities,
+  });
 });
 
 // --- ADMIN AUTH STATUS & TWO-STEP LOGIN ---
